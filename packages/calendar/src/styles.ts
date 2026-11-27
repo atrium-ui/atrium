@@ -174,21 +174,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 [part~="root"] { display: flex; height: 100%; }
 [part~="main"] { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
-[part~="weekdays"] {
-  display: flex; overflow: hidden;
-  padding: 0 var(--cal-strip-width) 0 var(--cal-gutter-width);
-  background: var(--cal-bg);
-}
-[part~="weekday-row"] { display: flex; flex: none; will-change: transform; }
-[part~="weekday"] {
-  flex: none; width: var(--cal-column-width);
-  padding: 0.3125rem 0.5rem;
-  font-size: 0.6875rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
-  color: var(--cal-text-dim);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-[part~="weekday"][data-weekend] { color: var(--cal-text-faint); }
-
 [part~="body"] { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 [part~="canvas"] { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 [part~="drop-outline"] {

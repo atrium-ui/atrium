@@ -80,7 +80,6 @@ calendar-view {
   --cal-font: "Inter", sans-serif;
   --cal-event-radius: 0.125rem;
 }
-calendar-view::part(weekdays) { text-transform: none; }
 ```
 
 See `src/styles.ts` for all variables. A host-side theme change the element can't observe (for

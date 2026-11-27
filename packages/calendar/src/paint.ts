@@ -199,25 +199,37 @@ function drawLines({ ctx, scene, theme }: Paint, row: SceneRow) {
   }
 }
 
-/** Bottom right of the week, below its events or its time area and clear of the month heading. */
+/** Bottom edge of the week: weekday on the left, date number on the right. */
 function drawDayNumbers(paint: Paint, row: SceneRow) {
   const { ctx, scene, theme, model } = paint;
   if (!row.numberAlpha) return;
   const size = DAY_NUMBER_SIZE * scene.geo.rem;
+  const labelSize = 0.6875 * scene.geo.rem;
   const y = row.numbersY;
+  const middle = y + (size + 6) / 2 + 0.5;
   ctx.save();
   ctx.globalAlpha = row.numberAlpha;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
   for (const day of row.days) {
     const date = dateOf(day.day);
     const first = date.getDate() === 1;
     const text = first ? model.formats.monthDay(date) : model.formats.dayNumber(date);
-    ctx.font = `${first || day.today ? 700 : 500} ${size}px ${theme.font}`;
+    const numberFont = `${first || day.today ? 700 : 500} ${size}px ${theme.font}`;
+    ctx.font = numberFont;
     const x = day.x + scene.geo.colWidth - 3 - ctx.measureText(text).width - size;
+    const label = model.formats.weekdayShort(date).toLocaleUpperCase(model.locale);
+    const labelMax = x - 3 - (day.x + 6);
+    if (labelMax > 0) {
+      ctx.font = `600 ${labelSize}px ${theme.font}`;
+      ctx.fillStyle = day.weekend || day.outside ? theme.textFaint : theme.textDim;
+      ctx.fillText(fit(ctx, label, labelMax), day.x + 6, middle);
+    }
+    ctx.font = numberFont;
     if (day.today) pill(ctx, text, x, y, size, theme.accent, theme.accentText);
     else {
       ctx.fillStyle = first ? theme.text : theme.textDim;
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, x + size / 2, y + (size + 6) / 2 + 0.5);
+      ctx.fillText(text, x + size / 2, middle);
     }
   }
   ctx.restore();
@@ -344,7 +356,7 @@ function drawMonthHeadings(paint: Paint) {
       theme.text,
     );
   ctx.globalAlpha = monthStart && bandSticky ? 1 : 1 - hoursAlpha(paint);
-  if (ctx.globalAlpha) draw(sticky, theme.headingBg);
+  if (ctx.globalAlpha) draw(sticky, "transparent");
   ctx.globalAlpha = 1;
   for (const mark of marks) draw(mark, "transparent");
   ctx.restore();

@@ -7,7 +7,7 @@ import { buildScene, type Geometry, type Scene } from "./scene.ts";
 import { defaultStrings, type Strings } from "./strings.ts";
 import { styles } from "./styles.ts";
 import { readTheme, type Theme } from "./theme.ts";
-import { clamp, dateOf, isWeekend, weekStart } from "./time.ts";
+import { clamp, dateOf, weekStart } from "./time.ts";
 import type { CalendarEvent, CalendarEventMap, CalendarInfo } from "./types.ts";
 
 /** Properties a host may set before the element is upgraded. */
@@ -31,9 +31,6 @@ const PROPERTIES = [
 ] as const;
 
 function buildUi() {
-  const weekdayRow = h("div", { part: "weekday-row" });
-  const weekdays = h("div", { part: "weekdays", "aria-hidden": "true" }, weekdayRow);
-
   const canvas = h("canvas", { part: "canvas" });
   const drop = h("div", { part: "drop-outline" });
 
@@ -45,14 +42,12 @@ function buildUi() {
     "div",
     { part: "root" },
     h("slot", { name: "sidebar" }),
-    h("div", { part: "main" }, weekdays, body),
+    h("div", { part: "main" }, body),
     dragImage,
   );
 
   return {
     root,
-    weekdays,
-    weekdayRow,
     body,
     canvas,
     dragImage,
@@ -94,7 +89,7 @@ export class CalendarView extends HTMLElement {
   restored = false;
   gestureZoom = 1;
   cleanup: (() => void)[] = [];
-  applied = { weekdays: "", view: "", columns: 0 };
+  applied = { view: "" };
 
   constructor() {
     super();
@@ -590,14 +585,7 @@ export class CalendarView extends HTMLElement {
   }
 
   syncChrome() {
-    const { model, ui } = this;
-    const weekdays = `${model.locale}|${model.firstDay}`;
-    if (this.applied.weekdays !== weekdays) this.renderWeekdays(weekdays);
-    if (this.applied.columns !== model.colWidth) {
-      this.applied.columns = model.colWidth;
-      ui.weekdays.style.setProperty("--cal-column-width", `${model.colWidth}px`);
-    }
-    ui.weekdayRow.style.transform = `translateX(${-model.scrollX}px)`;
+    const { model } = this;
 
     // Thursday of the centre week, so the week belongs to the month most of its days are in.
     const day = weekStart(Math.floor(model.centerWeek), model.firstDay) + 3;
@@ -618,20 +606,5 @@ export class CalendarView extends HTMLElement {
     if (now.getMinutes() === this.minute) return;
     this.minute = now.getMinutes();
     this.requestFrame();
-  }
-
-  renderWeekdays(key: string) {
-    const model = this.model;
-    const first = weekStart(0, model.firstDay);
-    this.ui.weekdayRow.replaceChildren(
-      ...Array.from({ length: 7 }, (_, col) =>
-        h(
-          "div",
-          { part: "weekday", "data-weekend": isWeekend(first + col) },
-          model.formats.weekdayShort(dateOf(first + col)),
-        ),
-      ),
-    );
-    this.applied.weekdays = key;
   }
 }
