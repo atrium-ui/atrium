@@ -1,5 +1,16 @@
 # @atrium-ui/elements
 
+## 6.1.0 (2026-11-27)
+
+### Features
+
+- Add chapter support to media seek
+
+### Fixes
+
+- Align chapter segments with the seek track
+- Fix chapter track helper return types
+
 ## 6.0.0 (2026-11-17)
 
 ### Breaking Changes
