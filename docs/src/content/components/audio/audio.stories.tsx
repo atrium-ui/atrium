@@ -18,6 +18,16 @@ export const Default = {
   ),
 };
 
+export const Chapters = {
+  render: () => (
+    <div class="flex min-h-[240px] w-full items-center justify-center p-10">
+      <Audio class="max-w-xl" src={src} label="Sample audio with chapters">
+        <track kind="chapters" src="/media/chapters.vtt" default />
+      </Audio>
+    </div>
+  ),
+};
+
 export const Podcast = {
   render: () => (
     <div class="flex min-h-[360px] w-full items-center justify-center p-10">

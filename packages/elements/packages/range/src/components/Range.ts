@@ -1,4 +1,4 @@
-import { type CSSResultGroup, LitElement, css, html } from "lit";
+import { type CSSResultGroup, LitElement, css, html, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 
@@ -148,6 +148,9 @@ export class Range extends LitElement {
   @query(".progress")
   private accessor progressElement!: HTMLElement;
 
+  @query(".handle")
+  private accessor handleElement!: HTMLElement;
+
   /** Human readable value for assistive technology, like "1:30 of 9:12". */
   public get valueText(): string | undefined {
     return undefined;
@@ -186,18 +189,36 @@ export class Range extends LitElement {
       return;
     }
 
-    const rect = this.progressElement.getClientRects()[0];
-    if (!rect) throw new Error("Progress element not found");
-
-    const handleWidth = 5;
-    const progress = (event.x - handleWidth - rect.x) / rect.width;
-    this.updateProgress(progress);
+    this.updateProgress(this.getProgress(event));
 
     this.onHandleMouseDown(event);
   }
 
+  /** Pointer position as progress from 0 to 1, with the handle centred on the pointer. */
+  protected getProgress(event: MouseEvent): number {
+    const rect = this.progressElement.getClientRects()[0];
+    if (!rect) throw new Error("Progress element not found");
+
+    const handleWidth = this.handleElement.getBoundingClientRect().width / 2;
+    return Math.min(Math.max((event.x - handleWidth - rect.x) / rect.width, 0), 1);
+  }
+
   private get progress() {
     return this.value / (this.max - this.min);
+  }
+
+  /** Track rendered below the handle. Subclasses can render a custom track. */
+  protected renderTrack(): unknown {
+    return html`
+      <div part="track" class="progress">
+        <div part="buffer" class="buffer"></div>
+      </div>
+    `;
+  }
+
+  /** Content rendered above the range, like a tooltip for the hovered value. */
+  protected renderOverlay(): unknown {
+    return nothing;
   }
 
   protected updateProgress(progress: number): void {
@@ -248,10 +269,9 @@ export class Range extends LitElement {
         tabindex="0"
         @mousedown="${(e) => this.onProgressClick(e)}"
       >
-        <div part="track" class="progress">
-          <div part="buffer" class="buffer"></div>
-        </div>
+        ${this.renderTrack()}
         <div part="handle" class="handle" @pointerdown="${(e) => this.onHandleMouseDown(e)}"></div>
+        ${this.renderOverlay()}
       </div>
     `;
   }

@@ -27,6 +27,16 @@ export const Poster = {
   ),
 };
 
+export const Chapters = {
+  render: () => (
+    <div class="flex min-h-[480px] w-full items-center justify-center p-10">
+      <Video class="max-w-2xl" src={src} label="Sample video with chapters">
+        <track kind="chapters" src="/media/chapters.vtt" default />
+      </Video>
+    </div>
+  ),
+};
+
 export const Feature = {
   render: () => (
     <div class="flex min-h-[520px] w-full items-center justify-center p-10">

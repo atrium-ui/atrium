@@ -6,8 +6,11 @@ import {
   type ReactiveControllerHost,
   css,
   html,
+  nothing,
 } from "lit";
 import { property } from "lit/decorators/property.js";
+import { state } from "lit/decorators/state.js";
+import { ifDefined } from "lit/directives/if-defined.js";
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -20,6 +23,22 @@ declare global {
     "a-media-seek": MediaSeekElement;
     "a-media-volume": MediaVolumeElement;
   }
+}
+
+/** A chapter of the media timeline, read from a `<track kind="chapters">`. */
+export interface MediaChapter {
+  /** Start of the chapter in seconds. */
+  start: number;
+  /** End of the chapter in seconds. */
+  end: number;
+  /** Text of the chapter cue. */
+  title: string;
+}
+
+/** A chapter as a section of the seek track from 0 to 1. */
+interface ChapterSegment {
+  start: number;
+  end: number;
 }
 
 /**
@@ -91,7 +110,7 @@ export class MediaController implements ReactiveController {
 }
 
 /** Events that change the playback position or duration. */
-const TIME_EVENTS = ["timeupdate", "durationchange", "emptied"];
+const TIME_EVENTS = ["timeupdate", "durationchange", "emptied", "loadstart"];
 
 /**
  * Returns the media element of the controller, throws if there is none.
@@ -144,6 +163,46 @@ function bufferedEnd(media: HTMLMediaElement) {
     }
   }
   return 0;
+}
+
+/**
+ * The first chapters text track of the media element.
+ */
+function chapterTrack(media: HTMLMediaElement) {
+  for (let i = 0; i < media.textTracks.length; i++) {
+    const track = media.textTracks[i];
+    if (track?.kind === "chapters") return track;
+  }
+}
+
+/**
+ * The `<track>` element that provides a text track.
+ */
+function trackElement(media: HTMLMediaElement, track: TextTrack) {
+  for (const element of media.querySelectorAll("track")) {
+    if (element.track === track) return element;
+  }
+}
+
+/**
+ * Chapters from the cues of a text track, clamped to the duration and ordered by start.
+ */
+function readChapters(track: TextTrack | undefined, total: number) {
+  const chapters: MediaChapter[] = [];
+  if (!track?.cues) return chapters;
+
+  for (let i = 0; i < track.cues.length; i++) {
+    const cue = track.cues[i];
+    if (!cue) continue;
+
+    const start = Math.min(Math.max(cue.startTime, 0), total);
+    const end = Math.min(Math.max(cue.endTime, start), total);
+    if (end <= start) continue;
+
+    chapters.push({ start, end, title: (cue as VTTCue).text });
+  }
+
+  return chapters.sort((a, b) => a.start - b.start);
 }
 
 /**
@@ -383,6 +442,7 @@ export class MediaTimeElement extends LitElement {
 /**
  * Seek slider for the media timeline. The value is the progress from 0 to 1,
  * the buffer shows how far the media is loaded from the current time.
+ * Chapters from a `<track kind="chapters">` are shown as segments with their title on hover.
  * Styled like `<a-range>` through its css custom properties and parts.
  *
  * @example
@@ -391,11 +451,140 @@ export class MediaTimeElement extends LitElement {
  * ```
  */
 export class MediaSeekElement extends Range {
+  static get styles() {
+    return [
+      Range.styles,
+      css`
+        :host {
+          --media-chapter-gap: 2px;
+          --media-chapter-highlight-background: rgb(0 0 0 / 0.3);
+        }
+
+        .progress[data-segmented]::before,
+        .progress[data-segmented]::after {
+          display: none;
+        }
+
+        .range:focus-visible .progress[data-segmented] {
+          outline: 1px solid var(--range-outline-color);
+          outline-offset: 1px;
+          border-radius: 1rem;
+        }
+
+        .handle {
+          z-index: 2;
+        }
+
+        .segments {
+          position: absolute;
+          inset: 0;
+          z-index: 1;
+          pointer-events: none;
+        }
+
+        .segment {
+          position: absolute;
+          top: 0;
+          height: 100%;
+          box-sizing: border-box;
+          left: calc(
+            var(--media-chapter-start) * 100% + (var(--range-handle-size) / 2)
+          );
+          width: calc((var(--media-chapter-end) - var(--media-chapter-start)) * 100%);
+        }
+
+        .segment-bar {
+          position: absolute;
+          inset: 0;
+          right: var(--media-chapter-gap);
+          border-radius: 1rem;
+          overflow: hidden;
+        }
+
+        .segment:last-child .segment-bar {
+          right: 0;
+        }
+
+        .segment-track {
+          position: absolute;
+          inset: 0;
+          background: var(--range-track-background);
+          opacity: 0.5;
+        }
+
+        .segment-bar::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: var(--media-chapter-highlight-background);
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.15s ease;
+        }
+
+        .segment[data-highlighted] .segment-bar::after {
+          opacity: 1;
+        }
+
+        .segment-buffer,
+        .segment-progress {
+          position: absolute;
+          top: 0;
+          left: 0;
+          height: 100%;
+        }
+
+        .segment-buffer {
+          width: calc(var(--media-chapter-buffer) * 100%);
+          background: var(--range-buffer-background);
+        }
+
+        .segment-progress {
+          width: calc(var(--media-chapter-fill) * 100%);
+          background: var(--range-progress-background);
+        }
+
+        .chapter {
+          position: absolute;
+          bottom: calc(100% + 0.5rem);
+          left: calc(var(--chapter-progress) * 100% + (var(--range-handle-size) / 2));
+          transform: translateX(-50%);
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          padding: 0.5rem 0.75rem;
+          border-radius: 0.5rem;
+          background: var(--media-chapter-background, rgb(70 70 70 / 0.95));
+          color: var(--media-chapter-color, white);
+          font-size: 0.8125rem;
+          line-height: 1;
+          white-space: nowrap;
+          pointer-events: none;
+          box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
+          z-index: 10;
+        }
+
+        .chapter-time {
+          color: var(--media-chapter-time-color, rgb(255 255 255 / 0.65));
+          font-variant-numeric: tabular-nums;
+        }
+      `,
+    ];
+  }
+
   /** Seconds to seek with the arrow keys. */
   @property({ type: Number, attribute: "key-step" })
   public accessor keyStep = 5;
 
   controller = new MediaController(this, [...TIME_EVENTS, "progress"]);
+
+  @state()
+  private accessor hoverValue: number | undefined = undefined;
+
+  private chaptersTrack: TextTrack | undefined;
+  private chaptersTrackElement: HTMLTrackElement | undefined;
+  private chapters: MediaChapter[] = [];
+  private segments: ChapterSegment[] = [];
 
   constructor() {
     super();
@@ -404,15 +593,129 @@ export class MediaSeekElement extends Range {
 
   get valueText() {
     const total = duration(this.controller.media);
-    return `${formatTime(this.value * total, total)} of ${formatTime(total, total)}`;
+    const time = this.value * total;
+    const text = `${formatTime(time, total)} of ${formatTime(total, total)}`;
+    const chapter = this.chapterAt(time);
+    return chapter ? `${text}, ${chapter.title}` : text;
+  }
+
+  private onChaptersLoad = () => this.requestUpdate();
+
+  private syncChapters() {
+    const media = this.controller.media;
+    const track = media ? chapterTrack(media) : undefined;
+
+    if (track !== this.chaptersTrack) {
+      this.chaptersTrackElement?.removeEventListener("load", this.onChaptersLoad);
+      this.chaptersTrack = track;
+      this.chaptersTrackElement = media && track ? trackElement(media, track) : undefined;
+      this.chaptersTrackElement?.addEventListener("load", this.onChaptersLoad);
+    }
+
+    // load the cues without rendering them
+    if (track?.mode === "disabled") track.mode = "hidden";
+  }
+
+  private chapterAt(time: number) {
+    return this.chapters.find((chapter) => time >= chapter.start && time < chapter.end);
+  }
+
+  private segmentStyle(segment: ChapterSegment) {
+    const span = this.max - this.min;
+    const length = segment.end - segment.start;
+    const start = span === 0 ? 0 : (segment.start - this.min) / span;
+    const end = span === 0 ? 0 : (segment.end - this.min) / span;
+    const clamp = (value: number) => Math.min(Math.max(value, 0), 1);
+    const fill = length <= 0 ? 0 : clamp((this.value - segment.start) / length);
+    const bufferValue = this.min + this.buffer * span;
+    const buffer = length <= 0 ? 0 : clamp((bufferValue - segment.start) / length);
+    return `--media-chapter-start: ${start}; --media-chapter-end: ${end}; --media-chapter-fill: ${fill}; --media-chapter-buffer: ${buffer}`;
+  }
+
+  private isActive(segment: ChapterSegment) {
+    return this.value >= segment.start && this.value < segment.end;
+  }
+
+  private isHighlighted(segment: ChapterSegment) {
+    return (
+      this.hoverValue !== undefined &&
+      this.hoverValue >= segment.start &&
+      this.hoverValue < segment.end
+    );
+  }
+
+  private onPointerMove = (event: PointerEvent) => {
+    if (this.disabled || !event.isPrimary) return;
+    this.hoverValue = this.min + this.getProgress(event) * (this.max - this.min);
+  };
+
+  private onPointerLeave = () => {
+    this.hoverValue = undefined;
+  };
+
+  protected renderTrack() {
+    if (!this.segments.length) return super.renderTrack();
+
+    return html`
+      <div part="track" class="progress" data-segmented>
+        <div part="segments" class="segments">
+          ${this.segments.map(
+            (segment) => html`
+              <div
+                part="segment"
+                class="segment"
+                style="${this.segmentStyle(segment)}"
+                data-active="${ifDefined(this.isActive(segment) ? "" : undefined)}"
+                data-highlighted="${ifDefined(this.isHighlighted(segment) ? "" : undefined)}"
+              >
+                <div class="segment-bar">
+                  <div part="segment-track" class="segment-track"></div>
+                  <div part="segment-buffer" class="segment-buffer"></div>
+                  <div part="segment-progress" class="segment-progress"></div>
+                </div>
+              </div>
+            `,
+          )}
+        </div>
+      </div>
+    `;
+  }
+
+  protected renderOverlay() {
+    if (this.hoverValue === undefined) return nothing;
+
+    const total = duration(this.controller.media);
+    const time = this.hoverValue * total;
+    const chapter = this.chapterAt(time);
+    if (!chapter) return nothing;
+
+    return html`
+      <div
+        class="chapter"
+        part="chapter"
+        style="--chapter-progress: ${this.hoverValue}"
+        aria-hidden="true"
+      >
+        <span class="chapter-time">${formatTime(time, total)}</span>
+        <span class="chapter-title">${chapter.title}</span>
+      </div>
+    `;
   }
 
   protected willUpdate(changed: PropertyValues) {
     super.willUpdate(changed);
+    this.syncChapters();
 
     const media = this.controller.media;
     const total = duration(media);
     this.disabled = total === 0;
+
+    this.chapters = readChapters(this.chaptersTrack, total);
+    this.segments = this.chapters.map((chapter) => ({
+      start: chapter.start / total,
+      end: chapter.end / total,
+    }));
+
     if (!media || total === 0) return;
 
     this.buffer = bufferedEnd(media) / total;
@@ -420,6 +723,19 @@ export class MediaSeekElement extends Range {
     if (!this.dragStartPosition) {
       this.value = media.currentTime / total;
     }
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.addEventListener("pointermove", this.onPointerMove);
+    this.addEventListener("pointerleave", this.onPointerLeave);
+  }
+
+  disconnectedCallback() {
+    this.removeEventListener("pointermove", this.onPointerMove);
+    this.removeEventListener("pointerleave", this.onPointerLeave);
+    this.chaptersTrackElement?.removeEventListener("load", this.onChaptersLoad);
+    super.disconnectedCallback();
   }
 
   protected updateProgress(progress: number) {

@@ -31,6 +31,14 @@ Use `poster` to show an image before playback starts.
 
 <Story id="video--poster" code={`<Video class="max-w-2xl" src="/video.mp4" poster="/poster.webp" label="Sample video" />`} />
 
+### Chapters
+
+Add a `<track kind="chapters">` inside the `<video>`. The cues are shown as segments in the seek bar and their time and title appear on hover. The track is read from the native media element, so it works with or without Video.js.
+
+<Story id="video--chapters" code={`<Video class="max-w-2xl" src="/video.mp4" label="Sample video with chapters">
+  <track kind="chapters" src="/chapters.vtt" default />
+</Video>`} />
+
 ### Feature
 
 A common use case: a video next to a short description. Class names on the component are merged into the player container, e.g. for rounding or shadows.
@@ -51,6 +59,7 @@ A common use case: a video next to a short description. Class names on the compo
 - **Don't autoplay with sound**: Browsers block it and it surprises users. If a video has to start on its own, it must be muted.
 - **Provide a poster**: It reserves the frame with meaningful content and avoids a black box before the first frame loads.
 - **Captions**: Add a `<track kind="captions">` for videos with speech.
+- **Chapters**: Add a `<track kind="chapters">` so people can jump to sections. The seek bar splits into the chapter ranges and shows the time and chapter title on hover.
 - **Layout shifts**: The player reserves its space with an aspect ratio (16/9 by default) before the video or the custom elements load, also when rendered on the server.
   Match it to your video with a class like `aspect-square` or `aspect-[4/5]`, otherwise the video is letterboxed. Times are padded to the length of the duration, so the controls don't shift during playback.
 - **Streaming**: For HLS or DASH sources, attach a library like [hls.js](https://github.com/video-dev/hls.js) to the `<video>` element. The controls only work with native `<video>` elements.

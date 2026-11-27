@@ -21,6 +21,14 @@ Pass a `src` and a descriptive `label`. Any children (`<source>`, `<track>`) are
 
 <Story id="audio--default" code={`<Audio class="max-w-xl" src="/episode.m4a" label="Sample audio" />`} />
 
+### Chapters
+
+Add a `<track kind="chapters">` inside the `<audio>`. The cues are shown as segments in the seek bar and their time and title appear on hover.
+
+<Story id="audio--chapters" code={`<Audio class="max-w-xl" src="/episode.m4a" label="Sample audio with chapters">
+  <track kind="chapters" src="/chapters.vtt" default />
+</Audio>`} />
+
 ### Podcast
 
 A common use case: an episode with artwork and details. Class names on the component are merged into the player, e.g. to change the background or border.
@@ -48,6 +56,7 @@ A common use case: an episode with artwork and details. Class names on the compo
 - **Don't autoplay**: Browsers block it and it surprises users. Let them start playback.
 - **Provide context**: Show what is playing next to the player, like a title, date and length of an episode.
 - **Transcripts**: Link a transcript for recordings with speech, audio has no visible captions.
+- **Chapters**: Add a `<track kind="chapters">` so people can jump to sections. The seek bar splits into the chapter ranges and shows the time and chapter title on hover.
 - **Small screens**: Skip and volume controls are hidden below the `sm` breakpoint, devices have hardware volume controls.
   Times are padded to the length of the duration, so the controls don't shift during playback.
 

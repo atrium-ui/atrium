@@ -42,7 +42,7 @@ const props = defineProps<{
 
     <a-media-seek
       label="Seek"
-      class="block min-w-0 flex-1 [--range-handle-background:var(--color-zinc-900)] [--range-handle-size:0.75rem] [--range-outline-color:var(--color-zinc-900)] [--range-progress-background:var(--color-zinc-900)] [--range-track-background:var(--color-zinc-300)] [--range-track-padding:0.5rem_0] [--range-track-height:0.25rem]"
+      class="block min-w-0 flex-1 [--range-handle-background:var(--color-zinc-900)] [--range-handle-size:0.75rem] [--range-outline-color:var(--color-zinc-900)] [--range-progress-background:var(--color-zinc-900)] [--media-chapter-gap:2px] [--range-buffer-background:var(--color-zinc-400)] [--range-track-background:var(--color-zinc-300)] [--range-track-padding:0.5rem_0] [--range-track-height:0.25rem]"
     />
 
     <a-media-time type="remaining" class="mx-2 flex-none text-sm text-zinc-600" />

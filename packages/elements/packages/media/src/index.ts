@@ -35,6 +35,8 @@ for (const [name, element] of Object.entries(elements)) {
   }
 }
 
+export type { MediaChapter } from "./Media.js";
+
 export {
   MediaElement,
   MediaMuteElement,

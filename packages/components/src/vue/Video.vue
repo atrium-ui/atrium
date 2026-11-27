@@ -66,7 +66,7 @@ const props = defineProps<{
           <div role="group" aria-label="Video controls" data-interactive class="pointer-events-auto">
             <a-media-seek
               label="Seek"
-              class="block w-full [--range-handle-background:white] [--range-handle-size:0.75rem] [--range-outline-color:white] [--range-progress-background:white] [--range-track-background:rgb(255_255_255/0.6)] [--range-track-padding:0.5rem_0] [--range-track-height:0.1875rem] hover:[--range-track-height:0.3125rem] [&::part(handle)]:origin-top-left [&::part(handle)]:scale-0 [&::part(handle)]:transition-[scale] hover:[&::part(handle)]:scale-100 focus-within:[&::part(handle)]:scale-100"
+              class="block w-full [--range-handle-background:white] [--range-handle-size:0.75rem] [--range-outline-color:white] [--range-progress-background:white] [--media-chapter-gap:3px] [--media-chapter-highlight-background:rgb(255_255_255/0.45)] [--range-buffer-background:rgb(255_255_255/0.45)] [--range-track-background:rgb(255_255_255/0.2)] [--range-track-padding:0.5rem_0] [--range-track-height:0.1875rem] hover:[--range-track-height:0.3125rem] [&::part(handle)]:origin-top-left [&::part(handle)]:scale-0 [&::part(handle)]:transition-[scale] hover:[&::part(handle)]:scale-100 focus-within:[&::part(handle)]:scale-100"
             />
 
             <div class="flex items-center gap-1 text-lg">

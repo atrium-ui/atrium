@@ -29,7 +29,7 @@
     "@angular/common": "^21.1.0",
     "@angular/core": "^21.1.0",
     "@atrium-ui/animation": "^0.2.0",
-    "@atrium-ui/elements": "^5.4.0",
+    "@atrium-ui/elements": "^6.0.0",
     "@atrium-ui/svg-sprites": "^0.5.3",
     "@rive-app/canvas-advanced-lite": "2.23.3",
     "@videojs/html": "^10.0.1",
