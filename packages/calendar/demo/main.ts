@@ -286,31 +286,6 @@ view.addEventListener("calendar-import", ({ detail }) => {
 
 view.addEventListener("refresh-request", () => render());
 
-const summaries = new Map<string, ReturnType<typeof setInterval>>();
-view.addEventListener("summary-request", ({ detail }) => {
-  const words =
-    "The platform team reviews last quarter, open incidents and capacity, then decides on three proposals: the event bus replacement, the design system refresh and API versioning. Read the planning document and bring estimates.".split(
-      " ",
-    );
-  let i = 0;
-  summaries.set(
-    detail.id,
-    setInterval(() => {
-      if (i === words.length) {
-        clearInterval(summaries.get(detail.id));
-        summaries.delete(detail.id);
-        view.finishSummary(detail.id);
-        return;
-      }
-      view.appendSummary(detail.id, `${i ? " " : ""}${words[i++]}`);
-    }, 60),
-  );
-});
-view.addEventListener("summary-cancel", ({ detail }) => {
-  clearInterval(summaries.get(detail.id));
-  summaries.delete(detail.id);
-});
-
 /** Minimal iCalendar reader for the demo: DTSTART, DTEND, SUMMARY, DESCRIPTION and LOCATION. */
 function parseICS(data: string, calendarId: string): CalendarEvent[] {
   const lines = data.replace(/\r?\n[ \t]/g, "").split(/\r?\n/);

@@ -1,7 +1,6 @@
 import { Formats, regionFirstDay } from "./format.ts";
 import { isCalendarData, toICS } from "./ics.ts";
 import { isBanded, layoutWeek, type WeekLayout } from "./layout.ts";
-import type { PanelData } from "./panel.ts";
 import { filterRows, type Row, Rows } from "./rows.ts";
 import { bandHeight, DAY_NUMBERS, startsMonth } from "./scene.ts";
 import { defaultStrings, type Strings } from "./strings.ts";
@@ -23,7 +22,7 @@ import type {
   CalendarInfo,
   EventChanges,
   Participant,
-  ResponseStatus,
+  Rect,
 } from "./types.ts";
 
 export const MIN_ZOOM = 0.25;
@@ -48,13 +47,6 @@ export type Emit = <K extends keyof CalendarEventMap>(
 ) => void;
 export type ZoomLevel = "week" | "month" | "quarter" | "year";
 
-export interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
 /** What an interaction wants drawn: a new, moved, duplicated or resized event. */
 export interface Preview {
   event: CalendarEvent;
@@ -62,12 +54,6 @@ export interface Preview {
   label: string | null;
   /** Keep the lanes of this existing event in the all-day band and chip stack. */
   laneOf: string | null;
-}
-
-export interface SummaryState {
-  id: string;
-  status: "streaming" | "done" | "error";
-  text: string;
 }
 
 export interface StripMark {
@@ -142,15 +128,11 @@ export class CalendarModel {
   beforeFilter: ViewEntry | null = null;
 
   selection = new Set<string>();
-  openId: string | null = null;
   hoverId: string | null = null;
   hiddenId: string | null = null;
   preview: Preview | null = null;
   selectionRect: Rect | null = null;
-  summary: SummaryState | null = null;
   settleTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Bumped whenever data shown in the detail panel may have changed. */
-  version = 0;
   derivedCache: Derived | null = null;
   rowsCache: Rows | null = null;
 
@@ -174,7 +156,6 @@ export class CalendarModel {
     const week = this.centerWeek;
     this.derivedCache = null;
     this.rowsCache = null;
-    this.version++;
     this.zoom = this.clampZoom(this.zoom);
     this.center = this.clampCenter(this.rows.unitOfWeek(week));
     this.changed();
@@ -187,7 +168,6 @@ export class CalendarModel {
     this.byId = new Map(events.map((event) => [event.id, event]));
     const kept = [...this.selection].filter((id) => this.byId.has(id));
     if (kept.length !== this.selection.size) this.setSelection(kept);
-    if (this.openId && !this.byId.has(this.openId)) this.close();
     this.rebuild();
   }
 
@@ -203,7 +183,6 @@ export class CalendarModel {
 
   setLocked(ids: Iterable<string>) {
     this.locked = new Set(ids);
-    this.version++;
     this.changed();
   }
 
@@ -214,7 +193,6 @@ export class CalendarModel {
 
   setUserEmail(email: string) {
     this.userEmail = email;
-    this.version++;
     this.changed();
   }
 
@@ -232,7 +210,6 @@ export class CalendarModel {
 
   setStrings(strings: Strings) {
     this.strings = strings;
-    this.version++;
     this.changed();
   }
 
@@ -292,7 +269,6 @@ export class CalendarModel {
       this.beforeFilter = null;
       this.derivedCache = null;
       this.rowsCache = null;
-      this.version++;
       this.zoom = back.zoom;
       this.center = back.week;
       this.moved();
@@ -413,25 +389,6 @@ export class CalendarModel {
     return (
       this.calendars.has(this.activeCalendar) && !this.locked.has(this.activeCalendar)
     );
-  }
-
-  get openEvent(): CalendarEvent | null {
-    return this.openId ? (this.byId.get(this.openId) ?? null) : null;
-  }
-
-  panelData(event: CalendarEvent): PanelData {
-    return {
-      event,
-      calendar: this.calendarOf(event),
-      formats: this.formats,
-      strings: this.strings,
-      canEdit: this.canEdit(event),
-      canEditTitle: this.canEditTitle(event),
-      invited: this.invited(event),
-      response: this.myself(event)?.status ?? null,
-      userEmail: this.userEmail,
-      summary: this.summary?.id === event.id ? this.summary : null,
-    };
   }
 
   // View
@@ -736,22 +693,6 @@ export class CalendarModel {
     this.setSelection(next);
   }
 
-  open(id: string) {
-    if (this.openId === id) return;
-    this.cancelSummary();
-    this.openId = id;
-    this.version++;
-    this.changed();
-  }
-
-  close() {
-    if (!this.openId) return;
-    this.cancelSummary();
-    this.openId = null;
-    this.version++;
-    this.changed();
-  }
-
   setHover(id: string | null) {
     if (this.hoverId === id) return;
     this.hoverId = id;
@@ -823,14 +764,8 @@ export class CalendarModel {
     this.emit("event-change", { id, changes });
   }
 
-  respond(id: string, response: ResponseStatus) {
-    this.change(id, { response });
-    this.close();
-  }
-
   delete(ids: string[]) {
     this.emit("events-delete", { ids });
-    if (this.openId && ids.includes(this.openId)) this.close();
     this.setSelection([...this.selection].filter((id) => !ids.includes(id)));
   }
 
@@ -851,31 +786,6 @@ export class CalendarModel {
 
   refresh() {
     this.emit("refresh-request", {});
-  }
-
-  // Summaries
-
-  requestSummary() {
-    const event = this.openEvent;
-    if (!event) return;
-    this.summary = { id: event.id, status: "streaming", text: "" };
-    this.version++;
-    this.emit("summary-request", { id: event.id, text: event.description ?? "" });
-    this.changed();
-  }
-
-  cancelSummary() {
-    if (this.summary?.status === "streaming")
-      this.emit("summary-cancel", { id: this.summary.id });
-    this.summary = null;
-  }
-
-  /** Chunks for a summary that was cancelled in the meantime are dropped. */
-  updateSummary(id: string, update: (summary: SummaryState) => SummaryState) {
-    if (this.summary?.id !== id || this.summary.status !== "streaming") return;
-    this.summary = update(this.summary);
-    this.version++;
-    this.changed();
   }
 
   /** Feedback for the user, e.g. after copying or a failed import. Shown by the host. */

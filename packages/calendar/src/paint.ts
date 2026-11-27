@@ -200,12 +200,11 @@ function drawLines({ ctx, scene, theme }: Paint, row: SceneRow) {
 }
 
 /** Bottom right of the week, below its events or its time area and clear of the month heading. */
-function drawDayNumbers({ ctx, scene, theme, model }: Paint, row: SceneRow) {
+function drawDayNumbers(paint: Paint, row: SceneRow) {
+  const { ctx, scene, theme, model } = paint;
   if (!row.numberAlpha) return;
   const size = DAY_NUMBER_SIZE * scene.geo.rem;
-  const strip = DAY_NUMBERS * scene.geo.rem;
-  // Sits at the top of its strip, the rest is room to the line below.
-  const y = row.top + row.height - strip + 2;
+  const y = row.numbersY;
   ctx.save();
   ctx.globalAlpha = row.numberAlpha;
   for (const day of row.days) {
@@ -224,12 +223,72 @@ function drawDayNumbers({ ctx, scene, theme, model }: Paint, row: SceneRow) {
   ctx.restore();
 }
 
+/** Fills the pinned footer strip so the numbers stay readable over the time area below them. */
+function drawStickyNumbers(paint: Paint) {
+  const { ctx, scene, theme } = paint;
+  const { geo } = scene;
+  const row = scene.rows.find((candidate) => candidate.numbersSticky);
+  if (!row) return;
+  const strip = DAY_NUMBERS * geo.rem;
+  const top = geo.height - strip;
+  const right = geo.width - geo.strip;
+  ctx.fillStyle = theme.bg;
+  ctx.fillRect(geo.gutter, top, right - geo.gutter, strip);
+  for (const day of row.days) {
+    if (day.weekend || day.outside) {
+      ctx.fillStyle = theme.weekend;
+      ctx.fillRect(day.x, top, geo.colWidth, strip);
+    }
+    if (day.today) {
+      ctx.fillStyle = theme.todayBg;
+      ctx.fillRect(day.x, top, geo.colWidth, strip);
+    }
+  }
+  ctx.strokeStyle = theme.line;
+  ctx.beginPath();
+  hline(ctx, geo.gutter, right, top);
+  for (let col = 1; col < 7; col++) {
+    const x = crisp(geo.colsX + col * geo.colWidth);
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, geo.height);
+  }
+  ctx.stroke();
+  drawDayNumbers(paint, row);
+}
+
+/** Opaque backdrop behind a band that sticks at the top edge, so time content can't show through. */
+function drawBandBackdrop(paint: Paint, row: SceneRow) {
+  if (!row.expanded || row.bandShift <= 0) return;
+  const { ctx, scene, theme } = paint;
+  const { geo } = scene;
+  const top = row.top + row.bandShift;
+  const band = row.timeTop - row.top;
+  const left = geo.gutter;
+  const right = geo.width - geo.strip;
+  ctx.fillStyle = theme.bg;
+  ctx.fillRect(left, top, right - left, band);
+  drawCells(paint, { ...row, top, height: band });
+  ctx.strokeStyle = theme.line;
+  ctx.beginPath();
+  for (let col = 1; col < 7; col++) {
+    const x = crisp(geo.colsX + col * geo.colWidth);
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, top + band);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = theme.bandLine;
+  ctx.beginPath();
+  hline(ctx, geo.colsX, geo.colsX + geo.colWidth * 7, top + band - 1);
+  ctx.stroke();
+}
+
 function drawNow(paint: Paint) {
   const { ctx, scene, theme } = paint;
   for (const row of scene.rows) {
     const today = row.expanded ? row.days.find((day) => day.today) : undefined;
     if (!today) continue;
     const y = row.timeTop + (scene.nowMinutes / 1440) * row.timeHeight;
+    if (y < row.timeTop + row.bandShift) continue;
     ctx.save();
     clipColumns(paint);
     ctx.strokeStyle = theme.now;
@@ -249,7 +308,8 @@ function drawNow(paint: Paint) {
 /**
  * The month heading of the top row sticks until the next month's heading pushes it away. Weeks that
  * start a month reserve a header for it above their events. The sticky one has no space of its own,
- * so it fades out while the hours fade in, where it would only cover them.
+ * so it fades out while the hours fade in, where it would only cover them. While the all-day band
+ * sticks at the top, the heading keeps its place in the band's header instead.
  */
 function drawMonthHeadings(paint: Paint) {
   const { ctx, scene, theme, model } = paint;
@@ -266,6 +326,9 @@ function drawMonthHeadings(paint: Paint) {
   );
   const next = marks[0];
   const sticky = { y: Math.min(0, next ? next.y - height - 8 : 0), day: top.start + 6 };
+  // An expanded top row keeps its band at the top edge, so a week that starts a month has a header there.
+  const bandSticky = top.expanded && top.top <= 0;
+  const monthStart = top.days.some((day) => dateOf(day.day).getDate() === 1);
   ctx.save();
   clipColumns(paint);
   ctx.font = `700 ${size}px ${theme.font}`;
@@ -280,7 +343,7 @@ function drawMonthHeadings(paint: Paint) {
       backdrop,
       theme.text,
     );
-  ctx.globalAlpha = 1 - hoursAlpha(paint);
+  ctx.globalAlpha = monthStart && bandSticky ? 1 : 1 - hoursAlpha(paint);
   if (ctx.globalAlpha) draw(sticky, theme.headingBg);
   ctx.globalAlpha = 1;
   for (const mark of marks) draw(mark, "transparent");
@@ -317,6 +380,7 @@ function drawGutter(paint: Paint) {
     if (hours > 0 && row.expanded) {
       const perHour = row.timeHeight / 24;
       const step = hourStep(perHour, geo.rem, LABEL_STEPS);
+      const bandBottom = row.timeTop + row.bandShift;
       const nowY = row.days.some((day) => day.today)
         ? row.timeTop + (scene.nowMinutes / 1440) * row.timeHeight
         : null;
@@ -326,10 +390,11 @@ function drawGutter(paint: Paint) {
       ctx.textAlign = "right";
       for (let hour = step; hour < 24; hour += step) {
         const y = row.timeTop + hour * perHour;
+        if (y < bandBottom) continue;
         if (nowY !== null && Math.abs(nowY - y) < 0.625 * geo.rem) continue;
         ctx.fillText(model.formats.hour(hour), geo.gutter - 6, y);
       }
-      if (nowY !== null) {
+      if (nowY !== null && nowY >= bandBottom) {
         ctx.font = `700 ${0.625 * geo.rem}px ${theme.font}`;
         ctx.textAlign = "left";
         const text = model.formats.time(new Date());
@@ -363,7 +428,7 @@ export const gridLayer: Layer = {
       }
       drawCells(paint, row);
       drawLines(paint, row);
-      drawDayNumbers(paint, row);
+      if (!row.numbersSticky) drawDayNumbers(paint, row);
     }
     if (!paint.scene.rows.length && paint.model.filter) {
       const { ctx, scene, theme, model } = paint;
@@ -382,6 +447,7 @@ export const gridLayer: Layer = {
   overlay(paint) {
     drawNow(paint);
     drawMonthHeadings(paint);
+    drawStickyNumbers(paint);
     drawGutter(paint);
   },
 };
@@ -555,10 +621,14 @@ export const eventsLayer: Layer = {
   label: (strings) => strings.layers.events,
   draw(paint) {
     const { scene, theme, model } = paint;
-    for (const box of scene.boxes) {
+    const drawBox = (box: EventBox) => {
       if (box.event.id !== model.hiddenId)
         drawEvent(paint, box, lookOf(model, theme, box), null);
-    }
+    };
+    // Time content first, so a band that sticks at the top edge is painted over it.
+    for (const box of scene.boxes) if (box.area !== "band") drawBox(box);
+    for (const row of scene.rows) drawBandBackdrop(paint, row);
+    for (const box of scene.boxes) if (box.area === "band") drawBox(box);
     for (const more of scene.more) drawMore(paint, more);
     const preview = model.preview;
     if (preview) {

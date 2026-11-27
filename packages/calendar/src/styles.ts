@@ -174,16 +174,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 [part~="root"] { display: flex; height: 100%; }
 [part~="main"] { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
-[part~="button"] {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
-  height: 1.75rem; padding: 0 0.625rem;
-  border: 1px solid var(--cal-border); border-radius: var(--cal-radius);
-  background: var(--cal-surface-raised);
-  text-decoration: none; white-space: nowrap; cursor: pointer;
-}
-[part~="button"]:hover:not(:disabled) { border-color: var(--cal-text-faint); }
-[part~="button"]:disabled { opacity: .4; cursor: default; }
-
 [part~="weekdays"] {
   display: flex; overflow: hidden;
   padding: 0 var(--cal-strip-width) 0 var(--cal-gutter-width);
@@ -222,86 +212,4 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 
 
-[part~="panel"] {
-  position: absolute; left: 0; top: 0; z-index: 2;
-  width: min(21.25rem, calc(100% - 1.5rem)); max-height: calc(100% - 0.5rem);
-  display: flex; flex-direction: column; overflow: hidden;
-  padding-left: 0.375rem;
-  background: var(--cal-surface-raised);
-  border: 1px solid var(--cal-border);
-  border-radius: var(--cal-radius);
-  box-shadow: var(--cal-shadow);
-  -webkit-user-select: text; user-select: text;
-}
-[part~="panel"]::before {
-  content: ""; position: absolute; left: 0.375rem; top: 0.5rem; bottom: 0.5rem;
-  width: 0.1875rem; border-radius: 0.1875rem; background: var(--event-color);
-}
-[part~="panel"][hidden] { display: none; }
-[part~="panel-header"] { padding: 0.5rem 0.875rem 0.625rem; border-bottom: 1px solid var(--cal-border); }
-[part~="panel-top"] { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-[part~="panel-calendar"] { font-size: 0.75rem; font-weight: 600; color: var(--event-color); }
-[part~="panel-close"], [part~="panel-icon-button"] {
-  width: 1.5rem; height: 1.5rem; padding: 0; flex: none;
-  border: 0; border-radius: 0.375rem; background: transparent;
-  color: var(--cal-text-dim); font-size: 1.125rem; line-height: 1; cursor: pointer;
-}
-[part~="panel-close"]:hover, [part~="panel-icon-button"]:hover { background: var(--cal-surface); color: var(--cal-text); }
-[part~="panel-title"], [part~="panel-title-input"] {
-  display: block; width: 100%; margin: 0.25rem 0; padding: 0.125rem 0;
-  font-size: 1.0625rem; font-weight: 600; line-height: 1.3;
-  border: 0; border-bottom: 1px solid transparent; background: transparent;
-  overflow-wrap: anywhere;
-}
-[part~="panel-title-input"]:hover { border-bottom-color: var(--cal-border); }
-[part~="panel-title-input"]:focus { outline: none; border-bottom-color: var(--cal-accent); }
-[part~="panel-when"] { font-size: 0.75rem; color: var(--cal-text-dim); }
-[part~="panel-body"] { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 0.75rem; padding: 0.75rem 0.875rem; }
-[part~="panel-header"], [part~="panel-footer"] { flex: none; }
-[part~="panel-section"] { display: flex; flex-direction: column; gap: 0.25rem; }
-[part~="panel-label"] { font-size: 0.6875rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--cal-text-faint); }
-[part~="panel-value"], [part~="panel-person"] { overflow-wrap: anywhere; }
-[part~="panel-link"] { color: var(--cal-accent); overflow-wrap: anywhere; }
-[part~="panel-join"] { align-self: flex-start; margin-top: 0.25rem; background: var(--cal-accent); border-color: var(--cal-accent); color: var(--cal-accent-text); }
-[part~="panel-participants"] { display: flex; flex-direction: column; gap: 0.1875rem; margin: 0; padding: 0; list-style: none; }
-[part~="panel-participant"] { display: flex; justify-content: space-between; gap: 0.5rem; }
-[part~="panel-response"] { font-size: 0.75rem; color: var(--cal-text-faint); white-space: nowrap; }
-[part~="panel-participant"][data-status="accepted"] [part~="panel-response"] { color: #3ccf7e; }
-[part~="panel-participant"][data-status="declined"] [part~="panel-response"] { color: var(--cal-busy); }
-[part~="panel-participant"][data-status="tentative"] [part~="panel-response"] { color: var(--cal-now); }
-[part~="panel-reminder"] { display: flex; align-items: center; gap: 0.375rem; }
-[part~="panel-select"] {
-  flex: 1; height: 1.75rem; padding: 0 0.375rem;
-  border: 1px solid var(--cal-border); border-radius: 0.375rem; background: var(--cal-surface);
-}
-[part~="panel-notice"] { font-size: 0.75rem; color: var(--cal-text-dim); }
-[part~="panel-notice"] { padding: 0.375rem 0.5rem; border-radius: 0.375rem; background: var(--cal-surface); }
-[part~="panel-add"] {
-  align-self: flex-start; padding: 0.125rem 0;
-  border: 0; background: transparent;
-  color: var(--cal-accent); font-size: 0.75rem; cursor: pointer;
-}
-[part~="panel-description"] { white-space: pre-wrap; overflow-wrap: anywhere; }
-[part~="panel-description"][data-clamped] {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden;
-}
-[part~="panel-description-input"] {
-  width: 100%; padding: 0.375rem 0.5rem; resize: vertical;
-  border: 1px solid var(--cal-border); border-radius: 0.375rem; background: var(--cal-surface);
-  field-sizing: content; max-height: 16.25rem;
-}
-[part~="panel-summary"] {
-  display: flex; flex-direction: column; gap: 0.375rem;
-  padding: 0.5rem 0.625rem; border-radius: 0.375rem; background: var(--cal-surface);
-}
-[part~="panel-summary-text"] { white-space: pre-wrap; }
-[part~="panel-progress"] {
-  height: 0.125rem; border-radius: 0.125rem; overflow: hidden;
-  background: linear-gradient(90deg, transparent, var(--cal-accent), transparent) 0 0 / 40% 100% no-repeat var(--cal-border);
-  animation: cal-progress 1.1s ease-in-out infinite;
-}
-@keyframes cal-progress { from { background-position: -40% 0; } to { background-position: 140% 0; } }
-[part~="panel-footer"] { display: flex; gap: 0.375rem; padding: 0.5rem 0.875rem; border-top: 1px solid var(--cal-border); }
-[part~="panel-respond"] { flex: 1; }
-[part~="panel-respond"][aria-pressed="true"] { background: var(--cal-accent); border-color: var(--cal-accent); color: var(--cal-accent-text); }
 `;

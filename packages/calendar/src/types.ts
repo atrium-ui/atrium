@@ -20,6 +20,14 @@ export interface CalendarInfo {
   color: string;
 }
 
+/** Pixel rectangle, e.g. the visible box of an event. */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface CalendarEvent {
   id: string;
   calendarId: string;
@@ -35,8 +43,8 @@ export interface CalendarEvent {
   /** The RRULE it repeats by, without `RRULE:`; empty when it doesn't repeat. */
   rrule?: string;
   /**
-   * Whether the panel offers to change `rrule`. Separate from `readOnly`, so an occurrence that
-   * can't be moved on its own can still change how its series repeats.
+   * Whether a host overlay offers to change `rrule`. Separate from `readOnly`, so an occurrence
+   * that can't be moved on its own can still change how its series repeats.
    */
   rruleEditable?: boolean;
   organizer?: Person;
@@ -83,11 +91,10 @@ export interface CalendarEventMap {
   "events-delete": { ids: string[] };
   "calendar-import": { data: string; fileName: string | null; calendarId: string };
   "selection-change": { ids: string[] };
-  "event-click": { id: string };
+  /** An event was clicked. `anchor` is its visible box in client coordinates, for a host overlay. */
+  "event-click": { id: string; event: CalendarEvent; anchor: Rect };
   "range-select": RangeSelection;
   "refresh-request": Record<string, never>;
-  "summary-request": { id: string; text: string };
-  "summary-cancel": { id: string };
   notify: { text: string };
   /** The visible week or zoom level changed; `date` is in the month the view is showing. */
   "view-change": {

@@ -478,12 +478,16 @@ export class PointerController {
       const id = hit.box.event.id;
       if (press.mods.ctrl) return model.toggleSelection(id);
       model.setSelection([id]);
-      model.open(id);
-      model.emit("event-click", { id });
+      const rect = this.view.canvas.getBoundingClientRect();
+      const { x, y, w, h } = hit.box;
+      model.emit("event-click", {
+        id,
+        event: hit.box.event,
+        anchor: { x: rect.left + x, y: rect.top + y, w, h },
+      });
       return;
     }
     if (hit.kind === "more") return model.zoomToWeek(hit.more.week);
-    model.close();
     model.setSelection([]);
   }
 

@@ -8,7 +8,6 @@ import {
   lastDayOf,
   minutesOf,
   weekdayOf,
-  weekOf,
   weekStart,
 } from "./time.ts";
 import type { CalendarEvent } from "./types.ts";
@@ -58,6 +57,12 @@ export interface SceneRow {
   lanesShown: number;
   /** Opacity of the day numbers, they fade out instead of shrinking in short rows. */
   numberAlpha: number;
+  /** Px the all-day band is moved down to stay at the top edge while the row scrolls past it. */
+  bandShift: number;
+  /** Screen y of the day numbers, pinned to the bottom edge while the row is taller than the view. */
+  numbersY: number;
+  /** The day numbers sit at the bottom edge, above the row's own footer. */
+  numbersSticky: boolean;
   days: SceneDay[];
 }
 
@@ -229,6 +234,12 @@ function rowGeometry(
   // The strips shrink with the fading numbers, so short rows keep their room for events.
   const header = monthStart ? numberAlpha * MONTH_HEADER * rem : 0;
   const footer = numberAlpha * DAY_NUMBERS * rem;
+  // Once the band scrolls past the top edge it stays there until the next week pushes it out.
+  const bandShift = expanded ? clamp(-top, 0, height - band) : 0;
+  // The numbers stick to the bottom edge as long as the row's own footer is below it.
+  const footerY = top + height - DAY_NUMBERS * rem + 2;
+  const pinnedY = scene.geo.height - DAY_NUMBERS * rem + 2;
+  const numbersSticky = expanded && footerY > pinnedY;
   return {
     index,
     top,
@@ -243,6 +254,9 @@ function rowGeometry(
     laneHeight: MAX_LANE * rem,
     lanesShown: 0,
     numberAlpha,
+    bandShift,
+    numbersY: numbersSticky ? pinnedY : footerY,
+    numbersSticky,
     days: [],
   };
 }
@@ -277,7 +291,7 @@ function barBox(
   return {
     event,
     x,
-    y: row.laneTop + bar.lane * row.laneHeight,
+    y: row.laneTop + row.bandShift + bar.lane * row.laneHeight,
     w: colX(geo, bar.col1 + 1) - (bar.isEnd ? PAD : 0) - x,
     h: row.laneHeight - 1,
     area,
@@ -307,7 +321,7 @@ function addEvents(model: CalendarModel, scene: Scene, row: SceneRow) {
       if (!count) return;
       scene.more.push({
         x: colX(geo, col) + PAD,
-        y: row.laneTop + row.lanesShown * row.laneHeight,
+        y: row.laneTop + row.bandShift + row.lanesShown * row.laneHeight,
         w: geo.colWidth - 2 * PAD,
         h: row.laneHeight - 1,
         count,
@@ -396,10 +410,15 @@ export function locateUnit(
   const col = clamp(Math.floor(cx / geo.colWidth), 0, 6);
   const day = weekStart(row.week, model.firstDay) + col;
   if (!model.inRange(day)) return null;
-  const expanded = rows.rowHeight >= geo.expandAt;
-  const band = model.bandHeight(row.week) / rows.rowHeight;
-  const footer = (DAY_NUMBERS * model.rem) / rows.rowHeight;
-  const area: Area = !expanded ? "stack" : fraction < band ? "band" : "time";
+  const height = rows.heightOf(i);
+  const top = rows.unitToPx(i) - geo.scrollTop;
+  const expanded = height >= geo.expandAt;
+  const band = expanded ? model.bandHeight(row.week, height) : 0;
+  const bandShift = expanded ? clamp(-top, 0, height - band) : 0;
+  const y = top + fraction * height;
+  const inBand = expanded && y >= top + bandShift && y < top + bandShift + band;
+  const footer = (DAY_NUMBERS * model.rem) / height;
+  const area: Area = !expanded ? "stack" : inBand ? "band" : "time";
   return {
     week: row.week,
     col,
@@ -407,7 +426,11 @@ export function locateUnit(
     area,
     minutes:
       area === "time"
-        ? clamp(((fraction - band) / (1 - band - footer)) * 1440, 0, 1440)
+        ? clamp(
+            ((fraction - band / height) / (1 - band / height - footer)) * 1440,
+            0,
+            1440,
+          )
         : 0,
   };
 }
@@ -463,53 +486,4 @@ function edgeAt(box: EventBox, x: number, y: number): "start" | "end" | null {
   if (box.isStart && offset < tolerance) return "start";
   if (box.isEnd && size - offset < tolerance) return "end";
   return null;
-}
-
-/** Where the detail panel should attach: the event's box, or its row when it's off screen. */
-export function anchorOf(model: CalendarModel, scene: Scene, event: CalendarEvent) {
-  const box =
-    scene.boxes.find((b) => b.event.id === event.id && b.label) ??
-    scene.boxes.find((b) => b.event.id === event.id);
-  if (box) return box;
-  const { geo } = scene;
-  const day = dayOf(event.start);
-  const week = weekOf(day, model.firstDay);
-  const y = model.rows.unitToPx(model.rows.unitOfWeek(week)) - geo.scrollTop;
-  return {
-    x: colX(geo, day - weekStart(week, model.firstDay)),
-    y,
-    w: geo.colWidth,
-    h: 20,
-  };
-}
-
-type Rect = { x: number; y: number; w: number; h: number };
-
-/**
- * Position of the detail panel next to its anchor without covering it: right, left, below or above,
- * whichever fits first. When none fits, the side that covers the least of the anchor wins.
- */
-export function placePanel(geo: Geometry, anchor: Rect, width: number, height: number) {
-  const gap = 8;
-  const left = geo.gutter + 4;
-  const right = geo.width - geo.strip - 4;
-  const top = 4;
-  const bottom = geo.height - 4;
-  const clampX = (x: number) => Math.max(left, Math.min(x, right - width));
-  const clampY = (y: number) => Math.max(top, Math.min(y, bottom - height));
-  const sides = [
-    { x: anchor.x + anchor.w + gap, y: clampY(anchor.y) },
-    { x: anchor.x - gap - width, y: clampY(anchor.y) },
-    { x: clampX(anchor.x), y: anchor.y + anchor.h + gap },
-    { x: clampX(anchor.x), y: anchor.y - gap - height },
-  ];
-  const fits = (p: { x: number; y: number }) =>
-    p.x >= left && p.x + width <= right && p.y >= top && p.y + height <= bottom;
-  const covered = (p: { x: number; y: number }) =>
-    Math.max(0, Math.min(p.x + width, anchor.x + anchor.w) - Math.max(p.x, anchor.x)) *
-    Math.max(0, Math.min(p.y + height, anchor.y + anchor.h) - Math.max(p.y, anchor.y));
-  const fitting = sides.find(fits);
-  if (fitting) return fitting;
-  const clamped = sides.map((p) => ({ x: clampX(p.x), y: clampY(p.y) }));
-  return clamped.reduce((best, p) => (covered(p) < covered(best) ? p : best));
 }

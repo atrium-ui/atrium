@@ -44,6 +44,7 @@ Set `minDate` and `maxDate` to limit the calendar to a fixed range, like the sch
 - **Give it a size.** The element fills its box, so set an explicit height on `calendar-view` or its container.
 - **Own the data.** Listen to `event-create`, `event-change` and `events-delete`, apply the change in your store, and assign a new `events` array.
 - **Register every calendar.** Each event's `calendarId` must exist in `calendars`. Use `lockedCalendars` for read-only sources like holidays.
+- **Own the overlays.** The calendar has no event detail panel. Listen to `event-click`, render your own dialog or popover using its `anchor`, and write changes back through `event-change`.
 - **Build the toolbar.** The calendar has no navigation of its own. Wire buttons to `goToday()`, `goMonth()`, `back()` and `forward()`, a search field to `filter`, and show the month and back/forward state from `view-change`, as the example does.
 - **Set the locale.** Use the `locale` attribute or property so all generated text and the first day of the week match your users.
 
@@ -85,7 +86,7 @@ Attribute: `storage-key` (where the view is remembered, default `calendar-view`)
 
 ### Methods
 
-`goTo(date)`, `goToday()`, `goMonth()`, `back()`, `forward()`, `setLayer(id, on)`, `cancelInteraction()`, `appendSummary(id, chunk)`, `finishSummary(id)`, `failSummary(id)`, `refreshTheme()`.
+`goTo(date)`, `goToday()`, `goMonth()`, `back()`, `forward()`, `setLayer(id, on)`, `cancelInteraction()`, `refreshTheme()`.
 
 ### Events
 
@@ -98,10 +99,9 @@ All events are `CustomEvent`s that bubble out of the shadow root.
 | `events-delete` | `{ ids }`, all selected events on Delete/Backspace; confirming and checking permissions is up to the host |
 | `calendar-import` | `{ data, fileName, calendarId }`, data is already checked to look like iCalendar |
 | `selection-change` | `{ ids }` |
-| `event-click` | `{ id }` |
+| `event-click` | `{ id, event, anchor }`; `anchor` is the clicked event's visible box in client coordinates, for a host-rendered overlay |
 | `range-select` | `{ from, to, columns, minutes }` |
 | `refresh-request` | `{}` |
-| `summary-request` / `summary-cancel` | `{ id, text }` / `{ id }` |
 | `view-change` | `{ date, zoomLevel, canBack, canForward }`, for a host toolbar; `date` is in the month shown |
 | `notify` | `{ text }`, feedback for the user like "3 events copied" or a failed import, to show in a toast or status bar |
 
@@ -146,7 +146,7 @@ calendar.layers = [...defaultLayers, holidays];
 
 - All interactions have keyboard shortcuts: `T` jumps to today, `Esc` cancels or clears the selection, `Delete` removes the selection, `Ctrl/Cmd + C` copies it as iCalendar and `Ctrl/Cmd + Shift + R` requests a refresh.
 - The `high-contrast` theme is available for users who need stronger contrast, and all colours can be overridden through CSS variables.
-- The event panel controls are labelled, and toggles expose their state with `aria-pressed`. All UI text can be translated through `strings`.
+- The calendar draws on a canvas. Render event details and controls in host-owned HTML, with labels and appropriate focus handling; all UI text the calendar generates can be translated through `strings`.
 - The calendar has no toolbar of its own. Give the host's navigation buttons accessible labels and reflect `canBack`/`canForward` from `view-change` as `disabled`.
 - Touch input is supported: one finger scrolls, a long press then drag creates, moves or resizes, and two fingers zoom and pan.
 - The time grid is drawn on a canvas. Offer an alternative list of upcoming events where users depend on a screen reader.

@@ -3,18 +3,12 @@ import { isCalendarData } from "./ics.ts";
 import { PointerController } from "./interactions.ts";
 import { CalendarModel, MAX_IMPORT_BYTES } from "./model.ts";
 import { defaultLayers, drawStrip, type Layer, type Paint } from "./paint.ts";
-import type { CalendarEventPanel } from "./panel.ts";
-import { anchorOf, buildScene, type Geometry, placePanel, type Scene } from "./scene.ts";
+import { buildScene, type Geometry, type Scene } from "./scene.ts";
 import { defaultStrings, type Strings } from "./strings.ts";
 import { styles } from "./styles.ts";
 import { readTheme, type Theme } from "./theme.ts";
 import { clamp, dateOf, isWeekend, weekStart } from "./time.ts";
-import type {
-  CalendarEvent,
-  CalendarEventMap,
-  CalendarInfo,
-  ResponseStatus,
-} from "./types.ts";
+import type { CalendarEvent, CalendarEventMap, CalendarInfo } from "./types.ts";
 
 /** Properties a host may set before the element is upgraded. */
 const PROPERTIES = [
@@ -42,11 +36,8 @@ function buildUi() {
 
   const canvas = h("canvas", { part: "canvas" });
   const drop = h("div", { part: "drop-outline" });
-  const panel = document.createElement("calendar-event-panel") as CalendarEventPanel;
-  panel.setAttribute("part", "panel");
-  panel.hidden = true;
 
-  const body = h("div", { part: "body" }, canvas, drop, panel);
+  const body = h("div", { part: "body" }, canvas, drop);
 
   const dragImage = h("div", { part: "drag-image" });
 
@@ -64,7 +55,6 @@ function buildUi() {
     weekdayRow,
     body,
     canvas,
-    panel,
     dragImage,
   };
 }
@@ -104,7 +94,7 @@ export class CalendarView extends HTMLElement {
   restored = false;
   gestureZoom = 1;
   cleanup: (() => void)[] = [];
-  applied = { weekdays: "", view: "", panel: -1, columns: 0 };
+  applied = { weekdays: "", view: "", columns: 0 };
 
   constructor() {
     super();
@@ -291,21 +281,6 @@ export class CalendarView extends HTMLElement {
     this.pointer.cancel();
   }
 
-  appendSummary(id: string, chunk: string) {
-    this.model.updateSummary(id, (summary) => ({
-      ...summary,
-      text: summary.text + chunk,
-    }));
-  }
-
-  finishSummary(id: string) {
-    this.model.updateSummary(id, (summary) => ({ ...summary, status: "done" }));
-  }
-
-  failSummary(id: string) {
-    this.model.updateSummary(id, (summary) => ({ ...summary, status: "error" }));
-  }
-
   /** Re-reads the CSS variables, for theme changes the element can't observe itself. */
   refreshTheme() {
     this.invalidateTheme();
@@ -334,7 +309,6 @@ export class CalendarView extends HTMLElement {
     listen("keyup", this.keyUp);
     listen("copy", this.copy);
     listen("paste", this.paste);
-    listen("pointerdown", this.outsidePointer, true);
     listen("dragover", (e) =>
       this.pointer.dragAnywhere(e, !e.composedPath().includes(this)),
     );
@@ -416,17 +390,6 @@ export class CalendarView extends HTMLElement {
         gesture.clientY - canvas.getBoundingClientRect().top,
       );
     });
-
-    ui.panel.addEventListener("panel-change", (e) => {
-      const { id, changes } = (e as CustomEvent).detail;
-      model.change(id, changes);
-    });
-    ui.panel.addEventListener("panel-close", () => model.close());
-    ui.panel.addEventListener("panel-summarize", () => model.requestSummary());
-    ui.panel.addEventListener("panel-respond", (e) => {
-      const event = model.openEvent;
-      if (event) model.respond(event.id, (e as CustomEvent<ResponseStatus>).detail);
-    });
   }
 
   keyDown = (e: KeyboardEvent) => {
@@ -438,7 +401,6 @@ export class CalendarView extends HTMLElement {
     if (e.key === "Escape") {
       if (this.pointer.cancel()) return;
       model.setSelection([]);
-      model.close();
     } else if (mod && e.shiftKey && e.key.toLowerCase() === "r") {
       e.preventDefault();
       model.refresh();
@@ -481,16 +443,7 @@ export class CalendarView extends HTMLElement {
     this.model.importData(text, null);
   };
 
-  /** A click anywhere outside the canvas and the panel closes the panel. */
-  outsidePointer = (e: PointerEvent) => {
-    if (!this.model.openId) return;
-    const path = e.composedPath();
-    if (path.includes(this.ui.panel) || path.includes(this.ui.canvas)) return;
-    this.model.close();
-  };
-
   wheel(e: WheelEvent) {
-    if (e.composedPath().includes(this.ui.panel)) return;
     e.preventDefault();
     const model = this.model;
     model.stopMotion();
@@ -632,11 +585,11 @@ export class CalendarView extends HTMLElement {
     }
     drawStrip(paint);
 
-    this.syncChrome(scene);
+    this.syncChrome();
     if (model.moving || scrolling) this.requestFrame();
   }
 
-  syncChrome(scene: Scene) {
+  syncChrome() {
     const { model, ui } = this;
     const weekdays = `${model.locale}|${model.firstDay}`;
     if (this.applied.weekdays !== weekdays) this.renderWeekdays(weekdays);
@@ -658,32 +611,6 @@ export class CalendarView extends HTMLElement {
         canForward: model.canForward,
       });
     }
-
-    this.syncPanel(scene);
-  }
-
-  syncPanel(scene: Scene) {
-    const { model } = this;
-    const panel = this.ui.panel;
-    const event = model.openEvent;
-    if (!event) {
-      if (panel.data) panel.clear();
-      panel.hidden = true;
-      return;
-    }
-    if (this.applied.panel !== model.version || panel.data?.event !== event) {
-      panel.show(model.panelData(event));
-      this.applied.panel = model.version;
-    }
-    panel.hidden = false;
-    const { geo } = scene;
-    const { x, y } = placePanel(
-      geo,
-      anchorOf(model, scene, event),
-      panel.offsetWidth,
-      panel.offsetHeight,
-    );
-    panel.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
   tickClock() {

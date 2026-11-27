@@ -50,8 +50,7 @@ Attribute: `storage-key` (where the view is remembered, default `calendar-view`)
 ### Methods
 
 `goTo(date)`, `goToday()`, `goMonth()`, `back()`, `forward()`, `setLayer(id, on)`,
-`cancelInteraction()`, `appendSummary(id, chunk)`, `finishSummary(id)`, `failSummary(id)`,
-`refreshTheme()`.
+`cancelInteraction()`, `refreshTheme()`.
 
 ### Events
 
@@ -60,14 +59,13 @@ All are `CustomEvent`s that bubble out of the shadow root.
 | Event | `detail` |
 |---|---|
 | `event-create` | `{ start, end, allDay, calendarId, duplicateOf? }` |
-| `event-change` | `{ id, changes: { start?, end?, title?, description?, reminders?, rrule?, response? } }`; `rrule` comes from the panel's Repeat field, shown for events with `rruleEditable`. The panel saves title and description of a `recurring` event on blur or Enter only |
+| `event-change` | `{ id, changes: { start?, end?, title?, description?, reminders?, rrule?, response? } }` |
 | `events-delete` | `{ ids }`, all selected events on Delete/Backspace; confirming and checking permissions is up to the host |
 | `calendar-import` | `{ data, fileName, calendarId }`, data is already checked to look like iCalendar |
 | `selection-change` | `{ ids }` |
-| `event-click` | `{ id }` |
+| `event-click` | `{ id, event, anchor }`; `anchor` is the event's visible box in client coordinates, for a host-rendered overlay |
 | `range-select` | `{ from, to, columns, minutes }` |
 | `refresh-request` | `{}` |
-| `summary-request` / `summary-cancel` | `{ id, text }` / `{ id }` |
 | `view-change` | `{ date, zoomLevel, canBack, canForward }`, for a host toolbar; `date` is in the month shown |
 | `notify` | `{ text }`, feedback for the user like "3 events copied" or a failed import, to show in a toast or status bar |
 
@@ -114,6 +112,12 @@ menu.
 The calendar has no toolbar. Navigation, the month title, filtering and layer toggles belong to
 the host: use `goToday()`, `goMonth()`, `back()`, `forward()`, the `filter` property and the
 `view-change` event.
+
+## Overlays
+
+The calendar has no event detail overlay. Listen to `event-click` and render your own dialog,
+popover or sidebar; its `anchor` is the clicked event's box in client coordinates, so an overlay
+can attach to it. Apply edits by listening to `event-change` and assigning a new `events` array.
 
 ## Input
 
