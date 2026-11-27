@@ -177,7 +177,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 [part~="weekdays"] {
   display: flex; overflow: hidden;
   padding: 0 var(--cal-strip-width) 0 var(--cal-gutter-width);
-  background: var(--cal-surface);
+  background: var(--cal-bg);
 }
 [part~="weekday-row"] { display: flex; flex: none; will-change: transform; }
 [part~="weekday"] {
