@@ -168,20 +168,25 @@ function bufferedEnd(media: HTMLMediaElement) {
 /**
  * The first chapters text track of the media element.
  */
-function chapterTrack(media: HTMLMediaElement) {
+function chapterTrack(media: HTMLMediaElement): TextTrack | undefined {
   for (let i = 0; i < media.textTracks.length; i++) {
     const track = media.textTracks[i];
     if (track?.kind === "chapters") return track;
   }
+  return undefined;
 }
 
 /**
  * The `<track>` element that provides a text track.
  */
-function trackElement(media: HTMLMediaElement, track: TextTrack) {
+function trackElement(
+  media: HTMLMediaElement,
+  track: TextTrack,
+): HTMLTrackElement | undefined {
   for (const element of media.querySelectorAll("track")) {
     if (element.track === track) return element;
   }
+  return undefined;
 }
 
 /**
