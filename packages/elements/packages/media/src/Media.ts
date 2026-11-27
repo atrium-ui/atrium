@@ -465,7 +465,7 @@ export class MediaSeekElement extends Range {
           display: none;
         }
 
-        .range:focus-visible .progress[data-segmented] {
+        .range:focus-visible .segments {
           outline: 1px solid var(--range-outline-color);
           outline-offset: 1px;
           border-radius: 1rem;
@@ -477,7 +477,10 @@ export class MediaSeekElement extends Range {
 
         .segments {
           position: absolute;
-          inset: 0;
+          top: 0;
+          bottom: 0;
+          left: calc(var(--range-handle-size) / 2);
+          width: 100%;
           z-index: 1;
           pointer-events: none;
         }
@@ -487,9 +490,7 @@ export class MediaSeekElement extends Range {
           top: 0;
           height: 100%;
           box-sizing: border-box;
-          left: calc(
-            var(--media-chapter-start) * 100% + (var(--range-handle-size) / 2)
-          );
+          left: calc(var(--media-chapter-start) * 100%);
           width: calc((var(--media-chapter-end) - var(--media-chapter-start)) * 100%);
         }
 
