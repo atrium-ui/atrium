@@ -1,5 +1,11 @@
 # @atrium-ui/elements
 
+## 6.1.1 (2026-12-09)
+
+### Fixes
+
+- a-track: Ignore items without a box when measuring
+
 ## 6.1.0 (2026-11-27)
 
 ### Features
