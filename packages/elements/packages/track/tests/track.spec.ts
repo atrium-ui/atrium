@@ -216,6 +216,74 @@ describe("Track", () => {
     expect(track.trackHeight).toBe(300);
   });
 
+  test(label("hidden items contribute neither size nor gap"), async () => {
+    const track = await trackWithChildren(3, { itemWidth: 100 });
+
+    const items = track.items as HTMLElement[];
+    const rects = [
+      { left: 0, top: 0, width: 100, height: 200 },
+      { left: 100, top: 0, width: 100, height: 200 },
+      // display: none fillers measure at the origin
+      { left: 0, top: 0, width: 0, height: 0 },
+    ];
+
+    for (let i = 0; i < items.length; i++) {
+      const r = rects[i];
+      // @ts-ignore — property is writable after fixElementSizes
+      items[i].getBoundingClientRect = () => ({
+        ...r,
+        right: r.left + r.width,
+        bottom: r.top + r.height,
+      });
+    }
+
+    // @ts-ignore
+    track._itemRects = undefined;
+    // @ts-ignore
+    track._itemWidths = undefined;
+    // @ts-ignore
+    track._itemHeights = undefined;
+    // @ts-ignore
+    track._itemOffsets = undefined;
+
+    expect(track.trackWidth).toBe(200);
+    expect(track.getToItemPosition(1).x).toBe(100);
+  });
+
+  test(label("loop gap ignores hidden trailing items"), async () => {
+    const track = await trackWithChildren(3, { itemWidth: 100, loop: true });
+
+    const items = track.items as HTMLElement[];
+    const rects = [
+      { left: 0, top: 0, width: 100, height: 200 },
+      { left: 110, top: 0, width: 100, height: 200 },
+      // display: none filler measures at the origin
+      { left: 0, top: 0, width: 0, height: 0 },
+    ];
+
+    for (let i = 0; i < items.length; i++) {
+      const r = rects[i];
+      // @ts-ignore — property is writable after fixElementSizes
+      items[i].getBoundingClientRect = () => ({
+        ...r,
+        right: r.left + r.width,
+        bottom: r.top + r.height,
+      });
+    }
+
+    // @ts-ignore
+    track._itemRects = undefined;
+    // @ts-ignore
+    track._itemWidths = undefined;
+    // @ts-ignore
+    track._itemHeights = undefined;
+    // @ts-ignore
+    track._itemOffsets = undefined;
+
+    // 100 + 10 + 100 plus the 10px gap before the first clone
+    expect(track.trackWidth).toBe(220);
+  });
+
   test(label("custom trait"), async () => {
     const track = await trackWithChildren();
 

@@ -505,6 +505,16 @@ export class Track extends LitElement {
 
       const { width, height, top, left, right, bottom } = item.getBoundingClientRect();
 
+      // Elements without a box (display: none) measure at 0,0 — they must
+      // contribute neither a size nor a gap, otherwise the gap of the item
+      // after them becomes negative and corrupts the computed track size.
+      if (width === 0 && height === 0 && left === 0 && top === 0) {
+        rects.push(new Vec2(0, 0));
+        indices.push(rects.length);
+        rects.push(new Vec2(0, 0));
+        continue;
+      }
+
       if (this.vertical) {
         if (colRight === undefined) {
           colRight = left + width;
@@ -700,12 +710,17 @@ export class Track extends LitElement {
   private getLoopGap(axis: 0 | 1) {
     if (!this.loop) return 0;
     const indices = this.itemRectIndices;
-    if (indices.length < 2) return 0;
-    const lastIndex = indices[indices.length - 1];
-    if (lastIndex === undefined) return 0;
-    // the gap in front of the last item; with a uniform gap this is the same
-    // gap that ends up between the last item and the first clone
-    return this.itemRects[lastIndex - 1]?.[axis] ?? 0;
+    // Items without a box (display: none) at the end of the track do not own
+    // the gap before the first clone, so walk back to the last rendered item.
+    for (let i = indices.length - 1; i >= 0; i--) {
+      const index = indices[i];
+      if (index === undefined) continue;
+      if ((this.itemRects[index]?.[axis] ?? 0) === 0) continue;
+      // the gap in front of the last rendered item; with a uniform gap this is
+      // the same gap that ends up between the last item and the first clone
+      return this.itemRects[index - 1]?.[axis] ?? 0;
+    }
+    return 0;
   }
 
   public get trackWidth() {
