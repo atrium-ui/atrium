@@ -547,7 +547,9 @@ export class CalendarView extends HTMLElement {
     const scene = buildScene(model, geo, new Date());
     this.scene = scene;
 
-    const dpr = devicePixelRatio;
+    // Every frame repaints the whole grid, and phones report ratios up to 3.5: at 2 the text is
+    // still crisp and the fills cost about half the pixels (measured: no janky frames at 120 Hz).
+    const dpr = Math.min(devicePixelRatio, 2);
     const width = Math.round(geo.width * dpr);
     const height = Math.round(geo.height * dpr);
     if (ui.canvas.width !== width || ui.canvas.height !== height) {
